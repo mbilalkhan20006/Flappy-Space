@@ -1,0 +1,23 @@
+test_all_screens_and_retry (test_app.AppTests.test_all_screens_and_retry) ... ok
+test_controls_and_focus (test_app.AppTests.test_controls_and_focus) ... ok
+test_frame_rate_independence (test_app.AppTests.test_frame_rate_independence) ... ok
+test_high_score_on_exit_and_relaunch (test_app.AppTests.test_high_score_on_exit_and_relaunch) ... ok
+test_window_resize (test_app.AppTests.test_window_resize) ... ok
+test_100_gates_with_scripted_boosts (test_game.FlightTests.test_100_gates_with_scripted_boosts) ... ok
+test_boost_and_gravity (test_game.FlightTests.test_boost_and_gravity) ... ok
+test_both_caps_and_rounded_corner (test_game.FlightTests.test_both_caps_and_rounded_corner) ... ok
+test_crash_does_not_score (test_game.FlightTests.test_crash_does_not_score) ... ok
+test_fifth_star_and_one_use_shield (test_game.FlightTests.test_fifth_star_and_one_use_shield) ... ok
+test_no_input_ends_run (test_game.FlightTests.test_no_input_ends_run) ... ok
+test_one_point_and_one_star_per_gate (test_game.FlightTests.test_one_point_and_one_star_per_gate) ... ok
+test_pause_and_resume (test_game.FlightTests.test_pause_and_resume) ... ok
+test_restart_clears_run (test_game.FlightTests.test_restart_clears_run) ... ok
+test_shield_rebounds_from_each_edge (test_game.FlightTests.test_shield_rebounds_from_each_edge) ... ok
+test_invalid_file (test_game.RecordTests.test_invalid_file) ... ok
+test_saved_score_round_trip (test_game.RecordTests.test_saved_score_round_trip) ... ok
+test_unwritable_location (test_game.RecordTests.test_unwritable_location) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.722s
+
+OK

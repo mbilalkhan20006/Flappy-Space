@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flappy Space — Interactive ICT Project Presentation (Fall 2026)</title>
+  <style>
+    :root {
+      --bg: #070a20;
+      --bg-soft: #0f1334;
+      --card: rgba(19, 23, 62, 0.86);
+      --card-solid: #151942;
+      --border: rgba(82, 248, 255, 0.2);
+      --border-strong: rgba(82, 248, 255, 0.48);
+      --text: #f5fcff;
+      --muted: #a6b0df;
+      --cyan: #52f8ff;
+      --gold: #ffd95b;
+      --coral: #ff7353;
+      --emerald: #10b981;
+      --purple: #a78bfa;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Deep space grid & nebula glow */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 14% 18%, rgba(82, 248, 255, 0.09), transparent 38%),
+        radial-gradient(circle at 86% 82%, rgba(255, 115, 83, 0.08), transparent 42%),
+        radial-gradient(circle at 55% 10%, rgba(167, 139, 250, 0.08), transparent 35%),
+        linear-gradient(rgba(82, 248, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(82, 248, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* Top Bar */
+    .topbar {
+      height: 54px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(7, 10, 32, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.02em;
+    }
+    .brand-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.65; }
+    }
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(21, 25, 66, 0.92);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .btn:hover { border-color: var(--cyan); background: rgba(82, 248, 255, 0.12); }
+    .btn.active { background: rgba(82, 248, 255, 0.2); border-color: var(--cyan); color: var(--cyan); }
+    .btn-primary {
+      background: linear-gradient(135deg, #22b8cf, #52f8ff);
+      border-color: transparent;
+      color: #070a20;
+      font-weight: 800;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-gold {
+      background: rgba(255, 217, 91, 0.16);
+      border-color: rgba(255, 217, 91, 0.45);
+      color: var(--gold);
+    }
+    .btn-gold:hover { background: rgba(255, 217, 91, 0.26); }
+    .btn-emerald {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: var(--emerald);
+    }
+    .btn-emerald:hover { background: rgba(16, 185, 129, 0.26); }
+
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(0, 0, 0, 0.25);
+      color: var(--muted);
+    }
+
+    /* Main Workspace */
+    .stage-wrap {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+    .stage {
+      flex: 1;
+      overflow-y: auto;
+      padding: 26px 34px 36px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .slide {
+      width: 100%;
+      max-width: 1140px;
+      animation: fadeSlide 0.26s ease;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .slide-title {
+      font-size: clamp(22px, 3vw, 31px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-top: 6px;
+      line-height: 1.18;
+    }
+    .slide-sub {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 5px;
+      line-height: 1.5;
+    }
+
+    /* Badges & Cards */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      letter-spacing: 0.03em;
+    }
+    .b-cyan { background: rgba(82, 248, 255, 0.14); color: var(--cyan); border-color: rgba(82, 248, 255, 0.35); }
+    .b-gold { background: rgba(255, 217, 91, 0.14); color: var(--gold); border-color: rgba(255, 217, 91, 0.38); }
+    .b-coral { background: rgba(255, 115, 83, 0.14); color: var(--coral); border-color: rgba(255, 115, 83, 0.38); }
+    .b-ok { background: rgba(16, 185, 129, 0.14); color: var(--emerald); border-color: rgba(16, 185, 129, 0.38); }
+    .b-purple { background: rgba(167, 139, 250, 0.14); color: var(--purple); border-color: rgba(167, 139, 250, 0.38); }
+
+    .glass {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      backdrop-filter: blur(10px);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 12px;
+    }
+
+    .mono { font-family: var(--font-mono); }
+
+    pre.code {
+      background: #06091b;
+      border: 1px solid rgba(82, 248, 255, 0.22);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-family: var(--font-mono);
+      font-size: 12.2px;
+      line-height: 1.6;
+      overflow-x: auto;
+      color: #dbeafe;
+      margin-top: 8px;
+    }
+    .kw { color: #c084fc; font-weight: 600; }
+    .fn { color: #52f8ff; }
+    .num { color: #ffd95b; }
+    .str { color: #86efac; }
+    .cm { color: #7080a8; font-style: italic; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 11px;
+      border-bottom: 1px solid rgba(82, 248, 255, 0.14);
+      vertical-align: top;
+    }
+    th {
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .kpi {
+      background: rgba(9, 14, 41, 0.72);
+      border: 1px solid rgba(82, 248, 255, 0.2);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .kpi-val {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      line-height: 1.1;
+    }
+    .kpi-lbl {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .shot {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid rgba(82, 248, 255, 0.35);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      display: block;
+      image-rendering: pixelated;
+      background: #06091b;
+    }
+    .shot-cap {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 6px;
+      text-align: center;
+    }
+
+    .inp {
+      background: #06091b;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 7px 10px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      outline: none;
+    }
+    .inp:focus { border-color: var(--gold); }
+
+    /* Lists */
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    ul.clean li {
+      font-size: 13.5px;
+      line-height: 1.5;
+      padding-left: 18px;
+      position: relative;
+      color: #e6f0ff;
+    }
+    ul.clean li::before {
+      content: "▸";
+      color: var(--cyan);
+      position: absolute;
+      left: 0;
+      font-weight: 700;
+    }
+
+    /* Footer Navigation */
+    .footer {
+      height: 54px;
+      padding: 0 20px;
+      background: rgba(7, 10, 32, 0.92);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+    .progress-track {
+      flex: 1;
+      max-width: 440px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--gold));
+      transition: width 0.25s ease;
+    }
+
+    /* Presenter Notes Panel */
+    .presenter-panel {
+      width: 320px;
+      background: rgba(9, 13, 38, 0.96);
+      border-left: 1px solid var(--border-strong);
+      padding: 18px;
+      overflow-y: auto;
+      display: none;
+      flex-shrink: 0;
+    }
+    .presenter-panel.open { display: block; }
+    .presenter-panel h3 { font-size: 13px; color: var(--gold); font-family: var(--font-mono); margin-bottom: 10px; }
+    .presenter-panel p { font-size: 13px; color: #dbeafe; line-height: 1.6; }
+
+    /* TOC Drawer */
+    .toc-drawer {
+      position: fixed;
+      top: 54px;
+      left: 0;
+      bottom: 54px;
+      width: 320px;
+      max-width: 88vw;
+      background: rgba(9, 13, 38, 0.98);
+      border-right: 1px solid var(--border-strong);
+      z-index: 40;
+      padding: 16px;
+      overflow-y: auto;
+      transform: translateX(-105%);
+      transition: transform 0.22s ease;
+    }
+    .toc-drawer.open { transform: translateX(0); }
+    .toc-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12.5px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .toc-item:hover { background: rgba(82, 248, 255, 0.1); color: var(--text); }
+    .toc-item.active { background: rgba(82, 248, 255, 0.16); border-color: var(--cyan); color: var(--cyan); font-weight: 700; }
+
+    /* Viva Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 5, 18, 0.8);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 640px;
+      background: #101437;
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Interactive Glyph Grid */
+    .glyph-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 22px);
+      gap: 4px;
+      justify-content: center;
+      margin-top: 10px;
+    }
+    .glyph-cell {
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      background: #0d1233;
+      border: 1px solid rgba(82, 248, 255, 0.15);
+    }
+    .glyph-cell.on {
+      background: var(--gold);
+      border-color: #fff6c2;
+      box-shadow: 0 0 8px rgba(255, 217, 91, 0.45);
+    }
+
+    @media (max-width: 780px) {
+      .stage { padding: 18px 16px 28px; }
+      .presenter-panel { position: fixed; right: 0; top: 54px; bottom: 54px; z-index: 35; width: 300px; max-width: 90vw; }
+      .topbar-controls .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>FLAPPY SPACE</span>
+        <span class="badge b-cyan hide-sm">CS-117 ICT Project</span>
+      </div>
+      <div class="topbar-controls">
+        <button class="btn" id="btn-toc" title="Slide Menu (M)">☰ Menu <span class="kbd hide-sm">M</span></button>
+        <button class="btn" id="btn-presenter" title="Presenter Notes (P)">🗒 Notes <span class="kbd hide-sm">P</span></button>
+        <button class="btn btn-gold" id="btn-viva" title="Viva Q&A (V)">⚡ Viva Q&amp;A <span class="kbd hide-sm">V</span></button>
+      </div>
+    </header>
+
+    <!-- Slide Menu Drawer -->
+    <aside class="toc-drawer" id="toc-drawer">
+      <div class="mono" style="font-size:11px;color:var(--cyan);font-weight:700;margin-bottom:10px;letter-spacing:0.06em;">SLIDE DECK · 14 MODULAR SLIDES</div>
+      <div id="toc-list"></div>
+    </aside>
+
+    <!-- Stage + Presenter Notes -->
+    <div class="stage-wrap">
+      <main class="stage">
+        <section class="slide" id="slide-root"></section>
+      </main>
+      <aside class="presenter-panel" id="presenter-panel">
+        <h3>🎤 PRESENTER NOTES</h3>
+        <div id="presenter-content"></div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+        <div class="mono" style="font-size:11px;color:var(--muted);">
+          Shortcuts: <span class="kbd">←</span> <span class="kbd">→</span> Navigate · <span class="kbd">P</span> Notes · <span class="kbd">M</span> Menu · <span class="kbd">V</span> Viva Q&amp;A
+        </div>
+      </aside>
+    </div>
+
+    <!-- Footer Nav -->
+    <footer class="footer">
+      <button class="btn" id="btn-prev">← Prev</button>
+      <div style="display:flex;align-items:center;gap:12px;flex:1;justify-content:center;">
+        <span class="mono" id="slide-counter" style="font-size:12px;color:var(--cyan);font-weight:700;">01 / 14</span>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      </div>
+      <button class="btn btn-primary" id="btn-next">Next →</button>
+    </footer>
+  </div>
+
+  <!-- Viva Q&A Modal -->
+  <div class="modal-backdrop" id="viva-modal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span class="badge b-gold" id="viva-tag">Viva Question 1 / 10</span>
+        <button class="btn" id="viva-close">✕ Close</button>
+      </div>
+      <h3 id="viva-q" style="font-size:18px;line-height:1.45;margin-bottom:14px;"></h3>
+      <div id="viva-a" class="glass" style="display:none;background:#090d28;border-color:rgba(16,185,129,0.45);font-size:13.5px;line-height:1.6;color:#d1fae5;margin-bottom:16px;"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;gap:8px;">
+          <button class="btn" id="viva-prev">← Prev</button>
+          <button class="btn" id="viva-next">Next →</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="mono" id="viva-score" style="font-size:11px;color:var(--muted);">Mastered: 0/10</span>
+          <button class="btn btn-gold" id="viva-reveal">Reveal Answer</button>
+          <button class="btn btn-emerald" id="viva-gotit" style="display:none;">✓ Got It</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_REPO = 'https://github.com/mbilalkhan20006/Flappy-Space';
+    const getRepoUrl = () => localStorage.getItem('flappyspace_repo_url') || DEFAULT_REPO;
+
+    const GLYPHS = {
+      "F": [31,16,16,30,16,16,16],
+      "L": [16,16,16,16,16,16,31],
+      "A": [14,17,17,31,17,17,17],
+      "P": [30,17,17,30,16,16,16],
+      "Y": [17,17,10,4,4,4,4],
+      "S": [15,16,16,14,1,1,30],
+      "C": [15,16,16,16,16,16,15],
+      "E": [31,16,16,30,16,16,31]
+    };
+
+    const VIVA_QUESTIONS = [
+      {
+        q: "Why did you separate game.py from main.py, view.py, art.py, and scenery.py?",
+        a: "Separation of concerns! game.py has ZERO graphics or audio imports. That keeps the physics, collisions, and scoring pure Python—easy to read, debug, and run all 13 Flight/Record unit tests without opening a game window."
+      },
+      {
+        q: "What is fixed-step physics (STEP = 1/120 s) and why not just move the rocket by frame time?",
+        a: "If physics used raw frame time, a 30 FPS PC and a 120 FPS PC could jump different distances on the same boost. Our accumulator runs exact 1/120 s steps so 30, 60, and 120 FPS produce identical rocket height, velocity, and distance."
+      },
+      {
+        q: "Why do you clamp dt with min(clock.tick(60)/1000, 0.1)?",
+        a: "If the laptop lags or the window is dragged, one frame could take a long time. Clamping dt to 0.1 seconds stops the rocket from teleporting through gates or skipping a big part of the flight."
+      },
+      {
+        q: "How does Gate.touches(y) detect collisions accurately?",
+        a: "It computes the distance from the rocket's circular center (PLAYER_X, y) to the closest point on either the upper or lower gate cap (dx, dy). If dx² + dy² <= RADIUS² (11²), it registers a hit—accurate even on rounded corners."
+      },
+      {
+        q: "What is the difference between earning a point and collecting a star?",
+        a: "A gate point scores when its trailing edge clears the rocket's left edge (gate.x + GATE_WIDTH/2 < PLAYER_X - RADIUS). A star is collected only if the rocket center comes within 17 px of the gate center. Boolean flags passed and collected prevent double counting."
+      },
+      {
+        q: "How does the 5-star shield work on collision?",
+        a: "Collecting 5 stars sets charge == STARS_FOR_SHIELD (shield = True). On impact with a gate, hit() consumes the shield (charge = 0), marks gate.safe = True so the rocket won't collide twice inside that gate, centers y, and emits the 'save' event."
+      },
+      {
+        q: "How do you prevent corrupting best.json while saving the high score?",
+        a: "Atomic replacement in write_best(): write JSON to a temporary file best.tmp first, then call temp.replace(path). On read, read_best() validates that the value is an int in [0, 1,000,000,000) and safely falls back to 0 if missing or malformed."
+      },
+      {
+        q: "Why are there no .png or .wav asset files in the repository?",
+        a: "All artwork (sky nebula, planets, terrain, rocket, pillars, bitmap font) and all 6 sound effects (sine waves with smooth sine envelopes via Python's array('h')) are generated procedurally in code. The repo stays tiny, fast, and 100% offline."
+      },
+      {
+        q: "How does your automated test suite run without a real monitor or speakers?",
+        a: "tests/test_app.py and tests/test_game.py use a virtual SDL display and audio device via Python's unittest framework. All 18 tests run in under 1 second, including a scripted pilot clearing 100 gates."
+      },
+      {
+        q: "Why is best.json listed in .gitignore before uploading to GitHub?",
+        a: "best.json is a user's personal runtime save file, not source code. Ignoring runtime files, __pycache__/, and *.tmp keeps the GitHub repository clean and reproducible for anyone who clones it."
+      }
+    ];
+
+    const SLIDES = [
+      {
+        title: "Title & Overview",
+        notes: "Introduce Flappy Space as a modular Python desktop game built for CS-117 ICT. Highlight that it runs offline, has zero external image/audio files, includes 18 passing automated tests, and is organized into 5 clean modules ready on GitHub.",
+        render: (el) => {
+          const repo = getRepoUrl();
+          el.innerHTML = `
+            <div style="display:grid;grid-template-columns:1.15fr 0.85fr;gap:24px;align-items:center;" class="hero-grid">
+              <div>
+                <span class="badge b-cyan">CS-117 · Applications of ICT · Semester Project</span>
+                <h1 style="font-size:clamp(34px,4.8vw,52px);font-weight:900;line-height:1.08;margin-top:12px;letter-spacing:-0.03em;">
+                  <span style="color:var(--cyan);">FLAPPY</span> <span style="color:var(--gold);">SPACE</span>
+                </h1>
+                <p style="font-size:16px;color:var(--muted);line-height:1.6;margin-top:14px;">
+                  A modular Python &amp; <code class="mono" style="color:var(--cyan);">pygame-ce</code> arcade game featuring fixed-step physics, procedural pixel art, synthesized audio, a 5-star shield system, atomic high-score persistence, and 18 automated unit tests.
+                </p>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:20px;">
+                  <div class="kpi"><div class="kpi-val">5</div><div class="kpi-lbl">Python Modules</div></div>
+                  <div class="kpi"><div class="kpi-val" style="color:var(--gold);">120 Hz</div><div class="kpi-lbl">Fixed Physics</div></div>
+                  <div class="kpi"><div class="kpi-val" style="color:var(--emerald);">18/18</div><div class="kpi-lbl">Tests Passed</div></div>
+                  <div class="kpi"><div class="kpi-val" style="color:var(--coral);">0</div><div class="kpi-lbl">External Assets</div></div>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:22px;">
+                  <button class="btn btn-primary" onclick="goToSlide(1)">Explore Architecture →</button>
+                  <button class="btn btn-gold" onclick="openViva(true)">⚡ Practice Viva Q&amp;A</button>
+                  <a class="btn" href="${repo}" target="_blank" rel="noopener">GitHub Repo ↗</a>
+                </div>
+                <div class="mono" style="font-size:12px;color:var(--muted);margin-top:18px;">
+                  Muhammad Bilal · BS Computer Science · NUST Balochistan Campus, Quetta · Dec 2026
+                </div>
+              </div>
+              <div class="glass" style="padding:14px;">
+                <img class="shot" src="screenshots/01-menu.png" alt="Flappy Space Start Screen" />
+                <div class="shot-cap">Live screenshot from scripted run — Start Screen (<code>screenshots/01-menu.png</code>)</div>
+              </div>
+            </div>
+          `;
+        }
+      },
+      {
+        title: "Architecture & Module Map",
+        notes: "Walk through the 5-module dependency graph just like the FOCP architecture slide. Point out that game.py is completely decoupled from Pygame, which makes testing fast and clean.",
+        render: (el) => {
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-cyan">Slide 02 · System Architecture</span>
+                <h2 class="slide-title">5-Module Dependency Graph &amp; Data Flow</h2>
+                <p class="slide-sub">Every responsibility lives in its own focused file — mirroring clean modular software engineering.</p>
+              </div>
+            </div>
+
+            <div class="glass" style="margin-bottom:16px;text-align:center;">
+              <div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;">
+                <div class="kpi" style="min-width:170px;border-color:var(--cyan);">
+                  <div class="mono" style="color:var(--cyan);font-weight:800;">main.py</div>
+                  <div style="font-size:11.5px;color:var(--muted);">Loop · Input · Audio</div>
+                </div>
+                <span class="mono" style="color:var(--gold);font-size:20px;">→</span>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  <div class="kpi" style="min-width:190px;border-color:var(--emerald);">
+                    <div class="mono" style="color:var(--emerald);font-weight:800;">game.py (Pure)</div>
+                    <div style="font-size:11.5px;color:var(--muted);">Physics · Gates · Shield · JSON</div>
+                  </div>
+                  <div class="kpi" style="min-width:190px;border-color:var(--purple);">
+                    <div class="mono" style="color:var(--purple);font-weight:800;">view.py</div>
+                    <div style="font-size:11.5px;color:var(--muted);">HUD · Menus · Particles</div>
+                  </div>
+                </div>
+                <span class="mono" style="color:var(--gold);font-size:20px;">→</span>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  <div class="kpi" style="min-width:185px;border-color:var(--gold);">
+                    <div class="mono" style="color:var(--gold);font-weight:800;">art.py</div>
+                    <div style="font-size:11.5px;color:var(--muted);">Rocket · Logo · Glyphs · Pillars</div>
+                  </div>
+                  <div class="kpi" style="min-width:185px;border-color:var(--coral);">
+                    <div class="mono" style="color:var(--coral);font-weight:800;">scenery.py</div>
+                    <div style="font-size:11.5px;color:var(--muted);">Sky · Planets · Parallax</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--cyan);margin-bottom:8px;">Repository Structure</h3>
+                <pre class="code">FlappySpace/
+├── <span class="fn">main.py</span>                 <span class="cm"># App loop, Audio, Viewport</span>
+├── <span class="fn">game.py</span>                 <span class="cm"># Rules &amp; fixed-step physics</span>
+├── <span class="fn">view.py</span>                 <span class="cm"># Screen rendering &amp; UI</span>
+├── <span class="fn">art.py</span>                  <span class="cm"># Procedural sprites &amp; font</span>
+├── <span class="fn">scenery.py</span>              <span class="cm"># Parallax space background</span>
+├── <span class="fn">tests/</span>                  <span class="cm"># 18 unittest checks</span>
+│   ├── test_app.py
+│   └── test_game.py
+├── <span class="fn">screenshots/</span>            <span class="cm"># 4 scripted flight captures</span>
+├── <span class="fn">requirements.txt</span>        <span class="cm"># pygame-ce==2.5.8</span>
+├── <span class="fn">Play Flappy Space.bat</span>   <span class="cm"># Windows launcher</span>
+├── <span class="fn">.gitignore</span>              <span class="cm"># Excludes caches &amp; best.json</span>
+└── <span class="fn">Flappy_Space_Presentation.html</span></pre>
+              </div>
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--gold);margin-bottom:8px;">Key Design Wins</h3>
+                <ul class="clean">
+                  <li><strong>Zero Coupling:</strong> <code class="mono">game.py</code> imports only Python stdlib (<code class="mono">dataclasses</code>, <code class="mono">json</code>, <code class="mono">pathlib</code>, <code class="mono">random</code>).</li>
+                  <li><strong>Event-Driven Feedback:</strong> <code class="mono">Flight.update()</code> returns string events (<code class="mono">"point"</code>, <code class="mono">"star"</code>, <code class="mono">"shield"</code>, <code class="mono">"save"</code>, <code class="mono">"crash"</code>) consumed by both <code class="mono">Audio</code> and <code class="mono">View</code>.</li>
+                  <li><strong>Offline &amp; Portable:</strong> Only 1 dependency (<code class="mono">pygame-ce==2.5.8</code>) and zero external media files.</li>
+                  <li><strong>VS Code Ready:</strong> Includes <code class="mono">.vscode/launch.json</code> &amp; <code class="mono">settings.json</code> for one-key <span class="kbd">F5</span> launch &amp; testing.</li>
+                </ul>
+              </div>
+            </div>
+          `;
+        }
+      },
+      {
+        title: "Module 1: game.py — States",
+        notes: "Explain the 4 finite game states in Flight. A clean state machine prevents invalid actions like boosting while paused or scoring after a crash.",
+        render: (el) => {
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-ok">Slide 03 · Module 1 — game.py</span>
+                <h2 class="slide-title">Pure Simulation &amp; 4-State Flight Machine</h2>
+                <p class="slide-sub">The rocket moves through four explicit states; retrying resets the run while preserving <code class="mono">best.json</code>.</p>
+              </div>
+            </div>
+            <div class="grid-4" style="margin-bottom:16px;">
+              <div class="glass" style="border-color:var(--cyan);">
+                <span class="badge b-cyan">menu</span>
+                <p style="font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5;">Displays animated title, rocket preview, controls hint, and saved <code class="mono">BEST</code> score.</p>
+              </div>
+              <div class="glass" style="border-color:var(--emerald);">
+                <span class="badge b-ok">playing</span>
+                <p style="font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5;">Runs fixed-step physics, scrolls station gates, checks collisions, stars &amp; scoring.</p>
+              </div>
+              <div class="glass" style="border-color:var(--gold);">
+                <span class="badge b-gold">paused</span>
+                <p style="font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5;">Freezes simulation on <span class="kbd">P</span>, <span class="kbd">Esc</span>, pause icon, or window focus loss.</p>
+              </div>
+              <div class="glass" style="border-color:var(--coral);">
+                <span class="badge b-coral">over</span>
+                <p style="font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5;">Triggered by unshielded crash. Shows Score, Stars, Best &amp; 0.32s cooldown before retry.</p>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--cyan);">Core Constants (<code class="mono">game.py</code>)</h3>
+                <pre class="code"><span class="cm"># Logical canvas &amp; physics constants</span>
+WIDTH, HEIGHT = <span class="num">480</span>, <span class="num">300</span>
+PLAYER_X, RADIUS = <span class="num">108</span>, <span class="num">11</span>
+GRAVITY, LIFT = <span class="num">475</span>, <span class="num">-151</span>
+GATE_WIDTH, SPACING = <span class="num">44</span>, <span class="num">178</span>
+STARS_FOR_SHIELD = <span class="num">5</span>
+STEP = <span class="num">1</span> / <span class="num">120</span>   <span class="cm"># 120 Hz simulation tick</span></pre>
+              </div>
+              <div class="glass">
+                <img class="shot" src="screenshots/02-flight.png" alt="In flight screenshot" />
+                <div class="shot-cap">State: <code>playing</code> — 2 gates cleared, 2 stars collected (<code>02-flight.png</code>)</div>
+              </div>
+            </div>
+          `;
+        }
+      },
+      {
+        title: "Module 1B: Fixed-Step Physics",
+        notes: "Invite the evaluator to compare 30, 60, and 120 FPS using the interactive simulator. This proves why the accumulator pattern guarantees frame-rate independence.",
+        render: (el) => {
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-ok">Slide 04 · Module 1 — game.py</span>
+                <h2 class="slide-title">Fixed-Step Physics (<code class="mono" style="color:var(--cyan);">STEP = 1/120</code> s)</h2>
+                <p class="slide-sub">Why the rocket moves identically at 30, 60, and 120 frames per second.</p>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--cyan);">Euler Integration with Terminal Velocity</h3>
+                <pre class="code"><span class="kw">def</span> <span class="fn">flap</span>(self):
+    <span class="kw">if</span> self.state == <span class="str">"playing"</span>:
+        self.vy = LIFT           <span class="cm"># -151 px/s upward</span>
+
+<span class="kw">def</span> <span class="fn">update</span>(self):
+    <span class="cm"># Positive y points DOWN in screen coordinates</span>
+    self.vy = min(self.vy + GRAVITY * STEP, <span class="num">220</span>)
+    self.y += self.vy * STEP</pre>
+                <ul class="clean" style="margin-top:14px;">
+                  <li>At <strong>60 FPS</strong>, each rendered frame runs <strong>2</strong> physics steps.</li>
+                  <li>At <strong>30 FPS</strong>, each rendered frame runs <strong>4</strong> physics steps.</li>
+                  <li>Tapping roughly every <strong>0.6 s</strong> keeps altitude steady.</li>
+                  <li>Velocity caps at <strong>+220 px/s</strong> so falling stays controllable.</li>
+                </ul>
+              </div>
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--gold);margin-bottom:8px;">⚡ Interactive Frame-Rate Proof</h3>
+                <p style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">Run the exact same 3-second boost sequence (<code class="mono">t = 0.0, 0.5, 1.1, 1.8, 2.4 s</code>) at different frame rates:</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                  <button class="btn btn-primary" onclick="simPhysics(30)">Run 30 FPS</button>
+                  <button class="btn btn-gold" onclick="simPhysics(60)">Run 60 FPS</button>
+                  <button class="btn btn-emerald" onclick="simPhysics(120)">Run 120 FPS</button>
+                </div>
+                <div id="phys-out" class="kpi" style="font-family:var(--font-mono);font-size:12.5px;line-height:1.7;">
+                  Click any FPS button above to simulate 3 seconds of flight.
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      },
+      {
+        title: "Module 1C: Gates & Collisions",
+        notes: "Show the closest-point circle collision formula in Gate.touches(y) and the interactive difficulty slider to prove the game scales fairly up to a hard cap at 26 gates.",
+        render: (el) => {
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-ok">Slide 05 · Module 1 — game.py</span>
+                <h2 class="slide-title">Gate Generation, Collisions &amp; Difficulty Curve</h2>
+                <p class="slide-sub">The rocket stays at <code class="mono">PLAYER_X = 108</code> while station gates scroll left and narrow smoothly.</p>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--cyan);">Closest-Point Circle Collision (<code class="mono">Gate.touches</code>)</h3>
+                <pre class="code"><span class="kw">def</span> <span class="fn">touches</span>(self, y):
+    <span class="cm"># Distance from rocket center to nearest cap edge</span>
+    dx = max(<span class="num">0</span>, abs(PLAYER_X - self.x) - GATE_WIDTH / <span class="num">2</span>)
+    dy = max(<span class="num">0</span>, min(y - self.top, self.bottom - y))
+    <span class="kw">return</span> dx * dx + dy * dy &lt;= RADIUS * RADIUS</pre>
+                <p style="font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.5;">
+                  Notice we compare <strong>squared distances</strong> (<code class="mono">dx² + dy² &lt;= R²</code>) to avoid unnecessary <code class="mono">sqrt()</code> calls, and the exhaust flame is purely decorative so collisions always feel fair.
+                </p>
+              </div>
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--gold);">⚡ Interactive Difficulty Calculator</h3>
+                <label class="mono" style="font-size:12px;color:var(--muted);display:block;margin-top:8px;">
+                  Gates Cleared: <strong id="diff-score-lbl" style="color:var(--cyan);">0</strong>
+                </label>
+                <input type="range" id="diff-slider" min="0" max="35" value="0" style="width:100%;margin:8px 0 12px;accent-color:var(--cyan);" oninput="updateDiff(this.value)" />
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+                  <div class="kpi"><div class="kpi-val" id="diff-speed" style="color:var(--gold);">100 px/s</div><div class="kpi-lbl">Scroll Speed (max 148)</div></div>
+                  <div class="kpi"><div class="kpi-val" id="diff-gap" style="color:var(--emerald);">112 px</div><div class="kpi-lbl">Gate Gap (min 86)</div></div>
+                </div>
+                <table style="font-size:12px;">
+                  <tr><th>Gates Cleared</th><th>Speed (px/s)</th><th>New Gate Gap (px)</th></tr>
+                  <tr><td>0</td><td>100</td><td>112</td></tr>
+                  <tr><td>10</td><td>120</td><td>102</td></tr>
+                  <tr><td>20</td><td>140</td><td>92</td></tr>
+                  <tr><td>26+</td><td>148 (cap)</td><td>86 (cap)</td></tr>
+                </table>
+              </div>
+            </div>
+          `;
+        }
+      },
+      {
+        title: "Module 1D: Shield & Persistence",
+        notes: "Highlight the difference between collecting stars and scoring gates, show the shield screenshot, and explain why atomic .tmp file replacement protects best.json.",
+        render: (el) => {
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-ok">Slide 06 · Module 1 — game.py</span>
+                <h2 class="slide-title">5-Star Shield Mechanic &amp; Atomic <code class="mono" style="color:var(--gold);">best.json</code> Save</h2>
+                <p class="slide-sub">Risk-reward gameplay combined with crash-safe local high-score persistence.</p>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--cyan);">Safe Shield Rebound (<code class="mono">Flight.hit</code>)</h3>
+                <pre class="code"><span class="kw">def</span> <span class="fn">hit</span>(self, events, gate=<span class="kw">None</span>):
+    <span class="kw">if not</span> self.shield:
+        self.state = <span class="str">"over"</span>
+        events.append(<span class="str">"crash"</span>)
+        <span class="kw">return</span>
+    self.charge = <span class="num">0</span>
+    <span class="kw">if</span> gate:
+        gate.safe = <span class="kw">True</span>  <span class="cm"># Avoid double-hit inside gate</span>
+        self.y, self.vy = gate.center, <span class="num">-55</span>
+    events.append(<span class="str">"save"</span>)</pre>
+                <h3 style="font-size:14px;color:var(--gold);margin-top:16px;">Atomic File Save (<code class="mono">write_best</code>)</h3>
+                <pre class="code">temp = path.with_suffix(<span class="str">".tmp"</span>)
+temp.write_text(json.dumps({<span class="str">"best"</span>: score}))
+temp.replace(path)   <span class="cm"># Atomic swap — never corrupts!</span></pre>
+              </div>
+              <div class="glass">
+                <img class="shot" src="screenshots/03-shield.png" alt="Shield Ready Screenshot" />
+                <div class="shot-cap">5 stars lit → cyan protective ring absorbs 1 impact (<code>03-shield.png</code>)</div>
+                <ul class="clean" style="margin-top:12px;">
+                  <li>You can carry only <strong>one shield</strong> at a time, but extra stars still count toward your run total.</li>
+                  <li>Invalid or missing <code class="mono">best.json</code> safely defaults to <code class="mono">0</code>.</li>
+                  <li>On a read-only folder, the game still runs using session memory.</li>
+                </ul>
+              </div>
+            </div>
+          `;
+        }
+      },
+      {
+        title: "Module 2: main.py — Game Loop",
+        notes: "Show how main.py connects Pygame events, viewport resizing, logical mouse coordinates, and delta-time accumulation.",
+        render: (el) => {
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-cyan">Slide 07 · Module 2 — main.py</span>
+                <h2 class="slide-title">Game Loop, Input Handling &amp; Resizable Viewport</h2>
+                <p class="slide-sub">Preserves the crisp <code class="mono">480×300</code> pixel aspect ratio at any window size.</p>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--cyan);">Accumulator Loop (<code class="mono">main()</code>)</h3>
+                <pre class="code"><span class="kw">while</span> app.running:
+    dt = min(clock.tick(<span class="num">60</span>) / <span class="num">1000</span>, <span class="num">0.1</span>)
+    box = viewport(window)
+    <span class="kw">for</span> event <span class="kw">in</span> pg.event.get():
+        pos = getattr(event, <span class="str">"pos"</span>, pg.mouse.get_pos())
+        app.handle(event, logical_position(pos, box))
+    app.tick(dt)
+    frame = app.draw(logical_position(pg.mouse.get_pos(), box))
+    window.blit(pg.transform.scale(frame, box.size), box.topleft)
+    pg.display.flip()</pre>
+              </div>
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--gold);">Controls Table</h3>
+                <table>
+                  <tr><th>Action</th><th>Keyboard</th><th>Mouse</th></tr>
+                  <tr><td>Start / Boost / Retry</td><td><span class="kbd">Space</span> <span class="kbd">↑</span> <span class="kbd">Enter</span></td><td>Left-click</td></tr>
+                  <tr><td>Pause / Resume</td><td><span class="kbd">P</span> or <span class="kbd">Esc</span></td><td>Pause / Resume</td></tr>
+                  <tr><td>Toggle Sound</td><td><span class="kbd">M</span></td><td>Speaker icon</td></tr>
+                  <tr><td>Leave Finished Run</td><td><span class="kbd">Esc</span></td><td>Main Menu</td></tr>
+                  <tr><td>Quit (on Menu)</td><td><span class="kbd">Esc</span></td><td>Close window</td></tr>
+                </table>
+              </div>
+            </div>
+          `;
+        }
+      },
+      {
+        title: "Module 2B: Procedural Audio",
+        notes: "Point out that there are zero .wav or .mp3 files! Every sound effect is synthesized mathematically from sine waves using Python's built-in array and math modules.",
+        render: (el) => {
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-cyan">Slide 08 · Module 2 — main.py (Audio)</span>
+                <h2 class="slide-title">Synthesized Arcade Sound Effects (Zero Audio Files)</h2>
+                <p class="slide-sub">Pure Python generates smooth PCM waveforms at <code class="mono">44,100 Hz</code> on startup.</p>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--cyan);">Sine Envelope Synthesis (<code class="mono">Audio.__init__</code>)</h3>
+                <pre class="code"><span class="kw">for</span> note <span class="kw">in</span> notes:
+    <span class="kw">for</span> i <span class="kw">in</span> range(length):
+        volume = math.sin(math.pi * i / length)  <span class="cm"># Smooth fade</span>
+        sample = math.sin(<span class="num">2</span> * math.pi * i * note / rate)
+        data.extend([int(<span class="num">3600</span> * volume * sample)] * channels)
+self.sounds[name] = pg.mixer.Sound(buffer=data)</pre>
+                <p style="font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.5;">
+                  If no audio device exists (such as during automated CI/headless testing), <code class="mono">self.muted = True</code> lets the game continue silently without crashing.
+                </p>
+              </div>
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--gold);">All 6 Synthesized Effects</h3>
+                <table>
+                  <tr><th>Event</th><th>Frequencies (Hz)</th><th>Feel</th></tr>
+                  <tr><td><code class="mono">boost</code></td><td>285 → 410</td><td>Quick thruster chirp (39 ms)</td></tr>
+                  <tr><td><code class="mono">point</code></td><td>659 → 784</td><td>Gate clear chime</td></tr>
+                  <tr><td><code class="mono">star</code></td><td>880 → 1175</td><td>High sparkle pickup</td></tr>
+                  <tr><td><code class="mono">shield</code></td><td>660 → 880 → 1175 → 1320</td><td>4-note power-up fanfare</td></tr>
+                  <tr><td><code class="mono">save</code></td><td>987 → 784 → 1175</td><td>Shield bounce deflection</td></tr>
+                  <tr><td><code class="mono">crash</code></td><td>330 → 247 → 165 → 110</td><td>Descending impact tone</td></tr>
+                </table>
+              </div>
+            </div>
+          `;
+        }
+      },
+      {
+        title: "Module 3: view.py — UI & Effects",
+        notes: "Show how view.py renders every screen onto a fixed 480x300 surface and adds juicy feedback like rocket tilt, exhaust trails, particles, and shield banners.",
+        render: (el) => {
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-purple">Slide 09 · Module 3 — view.py</span>
+                <h2 class="slide-title">UI Panels, Rocket Tilt &amp; Particle Feedback</h2>
+                <p class="slide-sub">Draws every frame cleanly onto a fixed <code class="mono">480×300</code> virtual surface before scaling to the window.</p>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--cyan);">View Methods</h3>
+                <ul class="clean">
+                  <li><strong><code class="mono">menu()</code>:</strong> Floating logo, animated hero rocket, <code class="mono">BEST</code> badge, and <code class="mono">START FLIGHT</code> button.</li>
+                  <li><strong><code class="mono">flight()</code>:</strong> Station gates, pulsing stars, velocity-tilted rocket (<code class="mono">-30°</code> to <code class="mono">+24°</code>), exhaust sparks, 5-star meter &amp; score.</li>
+                  <li><strong><code class="mono">results()</code>:</strong> Translucent veil overlay for both <code class="mono">PAUSED</code> and <code class="mono">FLIGHT OVER</code> states with Score, Stars, Best, and Retry/Resume.</li>
+                  <li><strong><code class="mono">effect()</code>:</strong> Spawns 18-particle bursts on star, shield, save, and crash events + timed <code class="mono">SHIELD READY</code> / <code class="mono">SHIELD USED</code> banners.</li>
+                </ul>
+              </div>
+              <div class="glass">
+                <img class="shot" src="screenshots/04-results.png" alt="Results screen" />
+                <div class="shot-cap">Results modal — 6 gates cleared, 6 stars, personal best saved (<code>04-results.png</code>)</div>
+              </div>
+            </div>
+          `;
+        }
+      },
+      {
+        title: "Module 4: art.py — Pixel Art",
+        notes: "Demonstrate the live 5x7 bitmask glyph decoder! Every letter in FLAPPY SPACE is stored as just 7 integers where each bit encodes one pixel.",
+        render: (el) => {
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-gold">Slide 10 · Module 4 — art.py</span>
+                <h2 class="slide-title">Procedural Pixel Art &amp; 5×7 Bitmask Font</h2>
+                <p class="slide-sub">Every sprite and letter is generated in Python code with <code class="mono">@lru_cache</code> for fast reuse.</p>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--cyan);">Bitmask Letter Renderer (<code class="mono">art.py</code>)</h3>
+                <pre class="code"><span class="cm"># Each integer encodes 5 horizontal pixels in 1 row</span>
+<span class="str">"A"</span>: [<span class="num">14</span>, <span class="num">17</span>, <span class="num">17</span>, <span class="num">31</span>, <span class="num">17</span>, <span class="num">17</span>, <span class="num">17</span>]
+<span class="cm"># 14 = 01110  |  17 = 10001  |  31 = 11111</span>
+
+<span class="kw">for</span> row, bits <span class="kw">in</span> enumerate(GLYPHS[char]):
+    <span class="kw">for</span> col <span class="kw">in</span> range(<span class="num">5</span>):
+        <span class="kw">if</span> bits &amp; (<span class="num">16</span> &gt;&gt; col):
+            rect(s, color, ...)</pre>
+                <ul class="clean" style="margin-top:12px;">
+                  <li><strong><code class="mono">rocket(frame)</code>:</strong> 4 animated jet exhaust frames.</li>
+                  <li><strong><code class="mono">logo()</code>:</strong> Slanted, two-tone outlined arcade title.</li>
+                  <li><strong><code class="mono">pillar(style)</code>:</strong> 5 seeded station variants flipped for upper/lower gates.</li>
+                </ul>
+              </div>
+              <div class="glass" style="text-align:center;">
+                <h3 style="font-size:14px;color:var(--gold);">⚡ Live 5×7 Bitmask Decoder</h3>
+                <p style="font-size:12px;color:var(--muted);margin-top:4px;">Click a letter to decode its binary row mask from <code class="mono">GLYPHS</code>:</p>
+                <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
+                  ${['F','L','A','P','Y','S','C','E'].map(ch => `<button class="btn" onclick="showGlyph('${ch}')">${ch}</button>`).join('')}
+                </div>
+                <div id="glyph-display" class="glyph-grid"></div>
+                <div id="glyph-meta" class="mono" style="font-size:11.5px;color:var(--cyan);margin-top:10px;"></div>
+              </div>
+            </div>
+          `;
+          setTimeout(() => showGlyph('A'), 0);
+        }
+      },
+      {
+        title: "Module 5: scenery.py — Parallax",
+        notes: "Explain how caching expensive background layers (sky, planets, terrain) once during __init__ keeps the frame rate locked at 60 FPS.",
+        render: (el) => {
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-coral">Slide 11 · Module 5 — scenery.py</span>
+                <h2 class="slide-title">Layered Parallax Space World</h2>
+                <p class="slide-sub">Expensive pixel art is rendered <strong>once</strong> at startup; each frame simply blits shifted layers.</p>
+              </div>
+            </div>
+            <div class="grid-3" style="margin-bottom:16px;">
+              <div class="glass" style="border-color:var(--purple);">
+                <span class="badge b-purple">Speed: 0.00×</span>
+                <h3 style="font-size:15px;margin-top:10px;">Nebula Sky Gradient</h3>
+                <p style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5;">6 color stops from deep navy <code class="mono">#070c29</code> to horizon rose <code class="mono">#ff879f</code>, translucent nebula mist, and 990 seeded stars.</p>
+              </div>
+              <div class="glass" style="border-color:var(--cyan);">
+                <span class="badge b-cyan">Speed: 0.025–0.10×</span>
+                <h3 style="font-size:15px;margin-top:10px;">Planets &amp; Twinkles</h3>
+                <p style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5;">3D-shaded striped gas giant with front/back tilted orbital rings + cratered ice planet + 57 twinkling stars.</p>
+              </div>
+              <div class="glass" style="border-color:var(--coral);">
+                <span class="badge b-coral">Speed: 0.18×</span>
+                <h3 style="font-size:15px;margin-top:10px;">Seamless Ridge Outpost</h3>
+                <p style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5;">Periodic sine waves ensure the left edge meets the right edge seamlessly while scrolling research domes &amp; antennas.</p>
+              </div>
+            </div>
+            <div class="glass">
+              <h3 style="font-size:14px;color:var(--gold);">Why Pre-Render Once?</h3>
+              <pre class="code"><span class="kw">class</span> <span class="fn">Landscape</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.sky = sky()          <span class="cm"># Built ONCE at startup</span>
+        self.planets = [(planet(<span class="num">39</span>, <span class="kw">True</span>), <span class="num">396</span>, <span class="num">135</span>), (planet(<span class="num">16</span>, <span class="kw">False</span>), <span class="num">61</span>, <span class="num">111</span>)]
+        self.ground = terrain()   <span class="cm"># Seamless 480px strip</span></pre>
+            </div>
+          `;
+        }
+      },
+      {
+        title: "Automated Test Suite (18/18)",
+        notes: "Highlight that Flappy Space doesn't just look good—it has 18 passing automated tests covering frame-rate independence, a 100-gate scripted pilot, shields, collisions, resizing, and corrupted save files.",
+        render: (el) => {
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-ok">Slide 12 · Automated Verification</span>
+                <h2 class="slide-title">18/18 Unit Tests Passing in 0.722 Seconds</h2>
+                <p class="slide-sub">Run with: <code class="mono" style="color:var(--cyan);">python -m unittest discover -s tests -v</code></p>
+              </div>
+              <span class="badge b-ok">100% PASS (recorded run)</span>
+            </div>
+            <div class="grid-2">
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--cyan);">tests/test_app.py (5 tests)</h3>
+                <ul class="clean">
+                  <li><code class="mono">test_all_screens_and_retry</code> — Menu → play → over → retry flow.</li>
+                  <li><code class="mono">test_controls_and_focus</code> — Keys, clicks, mute &amp; auto-pause on blur.</li>
+                  <li><code class="mono">test_frame_rate_independence</code> — 30 / 60 / 120 FPS match exactly.</li>
+                  <li><code class="mono">test_high_score_on_exit_and_relaunch</code> — Persists score 17 cleanly.</li>
+                  <li><code class="mono">test_window_resize</code> — Viewport scaling keeps aspect ratio.</li>
+                </ul>
+              </div>
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--gold);">tests/test_game.py (13 tests)</h3>
+                <ul class="clean">
+                  <li><code class="mono">test_100_gates_with_scripted_boosts</code> — Pilot clears 100 gates (hits 148 px/s cap).</li>
+                  <li><code class="mono">test_both_caps_and_rounded_corner</code> — Exact cap geometry checks.</li>
+                  <li><code class="mono">test_fifth_star_and_one_use_shield</code> — Absorbs 1st hit, ends on 2nd.</li>
+                  <li><code class="mono">test_shield_rebounds_from_each_edge</code> — Top &amp; bottom rebounds.</li>
+                  <li><code class="mono">test_invalid_file</code> &amp; <code class="mono">test_unwritable_location</code> — Safe fallbacks.</li>
+                </ul>
+              </div>
+            </div>
+          `;
+        }
+      },
+      {
+        title: "Demo Checklist & ICT Concepts",
+        notes: "Use this slide right before switching to VS Code for the live game demo and unit test run. Map the project directly to CS-117 syllabus concepts.",
+        render: (el) => {
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-gold">Slide 13 · Live Demo &amp; Course Alignment</span>
+                <h2 class="slide-title">5-Step Live Demo &amp; CS-117 Concepts Demonstrated</h2>
+                <p class="slide-sub">Follow this exact sequence during the Dec 21 presentation.</p>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--cyan);">Live Demo Checklist</h3>
+                <ul class="clean">
+                  <li><strong>1. Launch from VS Code (<span class="kbd">F5</span>):</strong> Show menu, rocket animation &amp; <code class="mono">BEST</code> score.</li>
+                  <li><strong>2. Boost Rhythm:</strong> Tap <span class="kbd">Space</span> to show gravity vs upward lift.</li>
+                  <li><strong>3. Score vs Star:</strong> Pass one gate off-center to distinguish point scoring from star collection.</li>
+                  <li><strong>4. Shield Demo:</strong> Grab 5 stars, show cyan ring, absorb one gate hit.</li>
+                  <li><strong>5. Tests &amp; Code:</strong> Run <strong>18 unit tests</strong> from VS Code launch menu &amp; show <code class="mono">game.py</code>.</li>
+                </ul>
+              </div>
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--emerald);">CS-117 ICT Concepts Applied</h3>
+                <table>
+                  <tr><th>Concept</th><th>Where Used</th></tr>
+                  <tr><td>Modular Architecture</td><td>5 separate Python modules</td></tr>
+                  <tr><td>OOP &amp; Dataclasses</td><td><code class="mono">Gate</code>, <code class="mono">Flight</code>, <code class="mono">App</code>, <code class="mono">View</code>, <code class="mono">Audio</code></td></tr>
+                  <tr><td>File I/O &amp; JSON</td><td>Atomic <code class="mono">best.json</code> persistence</td></tr>
+                  <tr><td>Software Testing</td><td>18 automated <code class="mono">unittest</code> cases</td></tr>
+                  <tr><td>Version Control</td><td>Git + clean <code class="mono">.gitignore</code> + GitHub</td></tr>
+                </table>
+              </div>
+            </div>
+          `;
+        }
+      },
+      {
+        title: "GitHub Repository & Team",
+        notes: "Show the clean GitHub repository layout, explain why .gitignore excludes __pycache__ and best.json, and invite questions! The GitHub link can be edited and saved in localStorage anytime.",
+        render: (el) => {
+          const savedRepo = getRepoUrl();
+          el.innerHTML = `
+            <div class="slide-header">
+              <div>
+                <span class="badge b-ok">Slide 14 · Open Source &amp; Credits</span>
+                <h2 class="slide-title">Explore on GitHub &amp; Project Credits</h2>
+                <p class="slide-sub">BS Computer Science · National University of Sciences &amp; Technology (NUST), Balochistan Campus, Quetta</p>
+              </div>
+              <button class="btn btn-emerald" onclick="openViva(true)">⚡ Launch Viva Q&amp;A</button>
+            </div>
+
+            <div class="grid-2" style="margin-bottom:18px;">
+              <div class="glass" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px;border-color:rgba(82,248,255,0.4);">
+                <div style="width:74px;height:74px;border-radius:50%;background:linear-gradient(135deg,var(--cyan),var(--gold));display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:#070a20;">MB</div>
+                <h3 style="font-size:21px;font-weight:800;">Muhammad Bilal</h3>
+                <div class="mono" style="font-size:12px;color:var(--cyan);">BS Computer Science · CS-117 ICT Project</div>
+                <div style="font-size:12.5px;color:var(--muted);">NUST Balochistan Campus, Quetta · Dec 2026</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+                  <span class="badge b-cyan">Python &amp; pygame-ce</span>
+                  <span class="badge b-gold">VS Code &amp; Git</span>
+                  <span class="badge b-ok">18 Unit Tests</span>
+                </div>
+              </div>
+              <div class="glass">
+                <h3 style="font-size:14px;color:var(--cyan);">Git &amp; GitHub Workflow</h3>
+                <pre class="code"><span class="cm"># 1. Clean .gitignore excludes caches &amp; best.json</span>
+git init
+git add .
+git commit -m <span class="str">"Initial commit: Flappy Space ICT project"</span>
+git branch -M main
+git remote add origin ${savedRepo}.git
+git push -u origin main</pre>
+                <p style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5;">
+                  Transparency note: As stated in <code class="mono">README.md</code>, AI tools assisted with implementation, graphics code, tests, and documentation in line with course transparency practices.
+                </p>
+              </div>
+            </div>
+
+            <!-- GitHub Banner -->
+            <div class="glass" style="padding:20px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border-color:rgba(82,248,255,0.48);">
+              <div style="display:flex;align-items:center;gap:14px;min-width:260px;flex:1;">
+                <div style="width:48px;height:48px;border-radius:12px;background:rgba(82,248,255,0.14);border:1px solid var(--cyan);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="#f5fcff"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+                </div>
+                <div style="flex:1;min-width:200px;">
+                  <div class="mono" style="font-size:11px;color:var(--cyan);font-weight:800;letter-spacing:0.06em;">PROJECT REPOSITORY ON GITHUB</div>
+                  <div style="font-size:15px;font-weight:700;margin-top:2px;">Complete Python Source Code, Automated Tests, Screenshots &amp; Slides</div>
+                  <a id="gh-link" href="${savedRepo}" target="_blank" rel="noopener" class="mono" style="font-size:12.5px;color:var(--emerald);text-decoration:underline;word-break:break-all;">${savedRepo}</a>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <input id="gh-input" class="inp" value="${savedRepo}" style="width:270px;font-size:12px;" title="Edit your GitHub repo URL" />
+                <button class="btn btn-primary" id="gh-save">Save Link</button>
+              </div>
+            </div>
+            <div style="text-align:center;margin-top:16px;font-size:15px;font-weight:700;color:var(--gold);">
+              Thank You! Any Questions?
+            </div>
+          `;
+          setTimeout(() => {
+            const saveBtn = document.getElementById('gh-save');
+            if (saveBtn) saveBtn.onclick = () => {
+              const val = document.getElementById('gh-input').value.trim();
+              if (!val) return;
+              localStorage.setItem('flappyspace_repo_url', val);
+              const a = document.getElementById('gh-link');
+              a.href = val; a.textContent = val;
+            };
+          }, 0);
+        }
+      }
+    ];
+
+    let currentSlide = 0;
+    let vivaIdx = 0;
+    const vivaMastered = new Set();
+
+    function buildTOC() {
+      const list = document.getElementById('toc-list');
+      list.innerHTML = SLIDES.map((s, i) => `
+        <button class="toc-item" data-idx="${i}" onclick="goToSlide(${i}); toggleTOC(false);">
+          <span class="mono" style="color:var(--cyan);font-size:11px;">${String(i+1).padStart(2,'0')}</span>
+          <span>${s.title}</span>
+        </button>
+      `).join('');
+    }
+
+    function goToSlide(idx) {
+      currentSlide = (idx + SLIDES.length) % SLIDES.length;
+      const root = document.getElementById('slide-root');
+      root.innerHTML = '';
+      SLIDES[currentSlide].render(root);
+      document.getElementById('slide-counter').textContent = `${String(currentSlide+1).padStart(2,'0')} / ${SLIDES.length}`;
+      document.getElementById('progress-fill').style.width = `${((currentSlide+1)/SLIDES.length)*100}%`;
+      document.getElementById('presenter-content').innerHTML = `<p>${SLIDES[currentSlide].notes}</p>`;
+      document.querySelectorAll('.toc-item').forEach((el, i) => el.classList.toggle('active', i === currentSlide));
+      document.querySelector('.stage').scrollTop = 0;
+    }
+
+    function toggleTOC(force) {
+      const d = document.getElementById('toc-drawer');
+      const open = typeof force === 'boolean' ? force : !d.classList.contains('open');
+      d.classList.toggle('open', open);
+      document.getElementById('btn-toc').classList.toggle('active', open);
+    }
+
+    function togglePresenter(force) {
+      const p = document.getElementById('presenter-panel');
+      const open = typeof force === 'boolean' ? force : !p.classList.contains('open');
+      p.classList.toggle('open', open);
+      document.getElementById('btn-presenter').classList.toggle('active', open);
+    }
+
+    function openViva(open) {
+      document.getElementById('viva-modal').classList.toggle('open', open);
+      if (open) renderViva();
+    }
+
+    function renderViva() {
+      const item = VIVA_QUESTIONS[vivaIdx];
+      document.getElementById('viva-tag').textContent = `Viva Question ${vivaIdx+1} / ${VIVA_QUESTIONS.length}`;
+      document.getElementById('viva-q').textContent = item.q;
+      const ans = document.getElementById('viva-a');
+      ans.textContent = item.a;
+      ans.style.display = 'none';
+      document.getElementById('viva-reveal').style.display = 'inline-flex';
+      document.getElementById('viva-gotit').style.display = 'none';
+      document.getElementById('viva-score').textContent = `Mastered: ${vivaMastered.size}/${VIVA_QUESTIONS.length}`;
+    }
+
+    // Interactive Fixed-Step Physics Simulator
+    function simPhysics(fps) {
+      const STEP = 1 / 120, GRAVITY = 475, LIFT = -151;
+      const boosts = new Set([0, 60, 132, 216, 288]); // 0.0, 0.5, 1.1, 1.8, 2.4 s
+      let y = 150, vy = 0, acc = 0, stepCount = 0;
+      const dt = 1 / fps;
+      for (let f = 0; f < fps * 3; f++) {
+        acc += dt;
+        while (acc + 1e-10 >= STEP) {
+          acc -= STEP;
+          if (boosts.has(stepCount)) vy = LIFT;
+          vy = Math.min(vy + GRAVITY * STEP, 220);
+          y += vy * STEP;
+          stepCount++;
+        }
+      }
+      document.getElementById('phys-out').innerHTML =
+        `<span style="color:var(--cyan);">Simulated FPS:</span> ${fps} FPS (${fps * 3} frames)<br>` +
+        `<span style="color:var(--gold);">Physics Ticks:</span> ${stepCount} exact steps<br>` +
+        `<span style="color:var(--emerald);">Final Height (y):</span> ${y.toFixed(4)} px<br>` +
+        `<span style="color:var(--coral);">Final Velocity (vy):</span> ${vy.toFixed(4)} px/s<br>` +
+        `<span style="color:var(--muted);font-size:11px;">Try all three buttons — the numbers match exactly!</span>`;
+    }
+
+    // Interactive Difficulty Calculator
+    function updateDiff(val) {
+      const s = Number(val);
+      const speed = 100 + Math.min(48, s * 2);
+      const gap = 112 - 2 * Math.min(13, Math.floor(s / 2));
+      document.getElementById('diff-score-lbl').textContent = s;
+      document.getElementById('diff-speed').textContent = `${speed} px/s`;
+      document.getElementById('diff-gap').textContent = `${gap} px`;
+    }
+
+    // Interactive 5x7 Bitmask Glyph Decoder
+    function showGlyph(ch) {
+      const rows = GLYPHS[ch];
+      const grid = document.getElementById('glyph-display');
+      if (!grid || !rows) return;
+      let html = '';
+      rows.forEach(bits => {
+        for (let c = 0; c < 5; c++) {
+          const on = (bits & (16 >> c)) !== 0;
+          html += `<div class="glyph-cell ${on ? 'on' : ''}"></div>`;
+        }
+      });
+      grid.innerHTML = html;
+      document.getElementById('glyph-meta').textContent = `"${ch}": [${rows.join(', ')}]`;
+    }
+
+    // Event Wiring
+    document.getElementById('btn-prev').onclick = () => goToSlide(currentSlide - 1);
+    document.getElementById('btn-next').onclick = () => goToSlide(currentSlide + 1);
+    document.getElementById('btn-toc').onclick = () => toggleTOC();
+    document.getElementById('btn-presenter').onclick = () => togglePresenter();
+    document.getElementById('btn-viva').onclick = () => openViva(true);
+    document.getElementById('viva-close').onclick = () => openViva(false);
+    document.getElementById('viva-prev').onclick = () => { vivaIdx = (vivaIdx - 1 + VIVA_QUESTIONS.length) % VIVA_QUESTIONS.length; renderViva(); };
+    document.getElementById('viva-next').onclick = () => { vivaIdx = (vivaIdx + 1) % VIVA_QUESTIONS.length; renderViva(); };
+    document.getElementById('viva-reveal').onclick = () => {
+      document.getElementById('viva-a').style.display = 'block';
+      document.getElementById('viva-reveal').style.display = 'none';
+      document.getElementById('viva-gotit').style.display = 'inline-flex';
+    };
+    document.getElementById('viva-gotit').onclick = () => {
+      vivaMastered.add(vivaIdx);
+      vivaIdx = (vivaIdx + 1) % VIVA_QUESTIONS.length;
+      renderViva();
+    };
+    document.getElementById('viva-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'viva-modal') openViva(false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight') goToSlide(currentSlide + 1);
+      else if (e.key === 'ArrowLeft') goToSlide(currentSlide - 1);
+      else if (e.key.toLowerCase() === 'p') togglePresenter();
+      else if (e.key.toLowerCase() === 'm') toggleTOC();
+      else if (e.key.toLowerCase() === 'v') openViva(!document.getElementById('viva-modal').classList.contains('open'));
+      else if (e.key === 'Escape') { openViva(false); toggleTOC(false); }
+    });
+
+    buildTOC();
+    goToSlide(0);
+  </script>
+</body>
+</html>
